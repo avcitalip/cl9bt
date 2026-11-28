@@ -1,18 +1,35 @@
-name: CL9 APK Derleyici
-on: [push, workflow_dispatch]
+name: Build APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: mkdir -p s && (ls *.zip >/dev/null 2>&1 && unzip -o *.zip -d s || cp -r * s/ 2>/dev/null || true)
-      - uses: actions/setup-java@v4
-        with: { java-version: '17', distribution: 'temurin' }
-      - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: '8.7' }
-      - run: |
+      - uses: actions/checkout@v6
+
+      - name: Extract project
+        run: mkdir -p s && (ls *.zip >/dev/null 2>&1 && unzip -o *.zip -d s || cp -r * s/ 2>/dev/null || true)
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: 8.7
+
+      - name: Build Debug APK
+        run: |
           D=$(dirname "$(find s -name settings.gradle.kts | head -n 1)")
-          cd "$D" && gradle assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/CL9.apk"
-      - uses: actions/upload-artifact@v4
-        with: { name: CL9-APK, path: CL9.apk }
+          cd "$D"
+          gradle assembleDebug
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: cl9-obd2-debug-apk
+          path: s/**/build/outputs/apk/debug/*.apk
