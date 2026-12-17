@@ -23,20 +23,33 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
 
       - name: Build Debug APK
         id: build_apk
         run: |
-          D=$(dirname "$(find . -name settings.gradle.kts | head -n 1)")
+          SETTINGS_FILE=$(find . -maxdepth 4 -not -path './.git/*' \( -name "settings.gradle.kts" -o -name "settings.gradle" \) | head -n 1)
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "ERROR: settings.gradle.kts or settings.gradle not found in repository!"
+            find . -maxdepth 3 -not -path './.git/*' | sort
+            exit 1
+          fi
+          D=$(dirname "$SETTINGS_FILE")
+          echo "Using Gradle project root: $D"
           cd "$D"
           chmod +x gradlew 2>/dev/null || true
           if [ -f ./gradlew ]; then
-            ./gradlew assembleDebug
+            ./gradlew assembleDebug --stacktrace
           else
-            gradle assembleDebug
+            gradle assembleDebug --stacktrace
           fi
           VER=$(grep -m1 'versionName' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
           APK_SRC=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          if [ -z "$APK_SRC" ]; then
+            echo "ERROR: Debug APK not found after build!"
+            exit 1
+          fi
           APK_OUT="${GITHUB_WORKSPACE}/Accord-v${VER}.apk"
           cp "$APK_SRC" "$APK_OUT"
           echo "ver=${VER}" >> "$GITHUB_OUTPUT"
